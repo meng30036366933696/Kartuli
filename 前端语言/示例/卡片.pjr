@@ -1,0 +1,36 @@
+# 卡片.pjr — 一个带渐变背景、圆角卡片、柱形和文字排版的 Panjara 示例页。
+#
+# 渲染示例（在仓库根目录）：
+#   ./前端语言/浏览器/panjara render --out /tmp/card.ppm \
+#       --page 前端语言/示例/卡片.pjr --width 900 --height 620
+#
+# 页面读取浏览器运行时提供的 w/h 和主题颜色，所有坐标都由页面自己计算。
+
+gradient(0, 0, w, h, bg_top, bg_bottom, ჭეშმარიტი)
+
+მოდი margin = 64
+მოდი card_w = min(w - margin * 2, 680)
+მოდი card_h = min(h - margin * 2, 380)
+მოდი x = (w - card_w) / 2
+მოდი y = (h - card_h) / 2
+
+shadow(x, y, card_w, card_h, 22, 18, 90)
+fill_rounded(x, y, card_w, card_h, 22, panel)
+stroke_rounded(x, y, card_w, card_h, 22, alpha(accent, 180), 2)
+
+circle(x + 58, y + 58, 26, accent)
+text(x + 98, y + 34, "Panjara", 30, fg, "display_bold")
+text(x + 98, y + 76, "像素来自页面程序的每一次绘制调用", 14, dim, "sans")
+line(x + 28, y + 118, x + card_w - 28, y + 118, alpha(border, 160), 1)
+
+ცვლადი i = 0
+სანამ i < 5 {
+  მოდი bar_x = x + 28 + i * 46
+  მოდი bar_color = rgb(106, 198 - i * 20, 217 + i * 4)
+  fill_rounded(bar_x, y + 146, 32, 88 - i * 12, 8, bar_color)
+  i = i + 1
+}
+
+text_right(x + card_w - 28, y + card_h - 92, "100% 自绘", 16, accent2, "sans_bold")
+მოდი note = "页面宽度 " + str(w) + " px，高度 " + str(h) + " px"
+text(x + 28, y + card_h - 48, note, 13, dim, "mono")

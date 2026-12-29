@@ -1,0 +1,9 @@
+მოდი raw = წაკითხვა("后端语言/示例/numbers.txt")
+მოდი parts = split(raw, "\n")
+ცვლადი total = 0
+თითოეული line შიგნით parts გააკეთე
+  თუ length(line) > 0 მაშინ
+    total = total + num(line)
+  დასასრული
+დასასრული
+ბეჭდვა(total)

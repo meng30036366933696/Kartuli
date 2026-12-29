@@ -1,0 +1,43 @@
+# hello.pjr — a small Panjara page.  Try:
+#   ./前端语言/浏览器/panjara render --out hello.ppm --page 前端语言/示例/hello.pjr
+#
+# The page computes a rounded card in pixels, blends colours and draws shapes.
+# Every pixel ends up in the self-drawn RGBA frame buffer (gfx.rs).
+
+ფუნქცია center_label(cx, y, s, size, color, font) {
+  მოდი ww = measure(s, size, font)
+  text(cx - ww / 2, y, s, size, color, font)
+  დააბრუნე ww
+}
+
+gradient(0, 0, w, h, bg_top, bg_bottom, ჭეშმარიტი)
+circle(w - 90, 40, 160, alpha(accent2, 18))
+circle_stroke(w - 150, 50, 190, alpha(accent2, 55), 2)
+
+მოდი bw = min(w - 80, 620)
+მოდი bh = min(h - 80, 420)
+მოდი bx = (w - bw) / 2
+მოდი by = (h - bh) / 2
+
+shadow(bx, by, bw, bh, 22, 26, 120)
+fill_rounded(bx, by, bw, bh, 22, panel)
+stroke_rounded(bx, by, bw, bh, 22, alpha(accent, 190), 2)
+
+circle(bx + 54, by + 54, 28, accent)
+center_label(bx + 54, by + 40, "ფ", 28, on_accent, "display_bold")
+text(bx + 98, by + 30, "Panjara", 30, fg, "display_bold")
+text(bx + 98, by + 68, "A page is a program, not a layout file.", 13, dim, "sans")
+line(bx + 28, by + 112, bx + bw - 28, by + 112, alpha(border, 170), 1)
+
+ცვლადი row = 0
+სანამ row < 6 და by + 140 + row * 34 < by + bh - 58 {
+  მოდი r = 40 + row * 34
+  მოდი g = 120 + row * 14
+  მოდი b = 190 - row * 12
+  fill_rounded(bx + 28, by + 136 + row * 34, 30, 22, 6, rgb(r, g, b))
+  text(bx + 72, by + 139 + row * 34, "rgb(" + str(r) + ", " + str(g) + ", " + str(b) + ")", 12, fg, "mono")
+  text(bx + 230, by + 139 + row * 34, "colour is a 0xAARRGGBB integer; alpha blends with the card", 12, dim, "sans")
+  row = row + 1
+}
+
+text(bx + 28, by + bh - 34, "This is a character-cell-free, self-drawn RGBA frame. No HTML, CSS or JS.", 11, dim, "sans")

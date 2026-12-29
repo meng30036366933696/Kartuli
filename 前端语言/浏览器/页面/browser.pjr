@@ -1,0 +1,310 @@
+# browser.pjr — the whole visible interface of the Kartuli graphical browser.
+#
+# The browser runtime evaluates this Panjara program once per frame. Values it
+# supplies (w, h, source, output, colours, ...) are read at the top level;
+# everything visible below is painted by explicit Panjara calls into a
+# self-drawn RGBA frame buffer.  There is no HTML, CSS, JavaScript, WebView,
+# AppKit control or terminal cell in this page.
+
+ფუნქცია token_color(kind) {
+  თუ kind == 1 { დააბრუნე accent }
+  თუ kind == 2 { დააბრუნე dim }
+  თუ kind == 3 { დააბრუნე ok }
+  თუ kind == 4 { დააბრუნე accent2 }
+  თუ kind == 5 { დააბრუნე accent3 }
+  თუ kind == 6 { დააბრუნე dim }
+  დააბრუნე fg
+}
+
+ფუნქცია lpad(s, n) {
+  ცვლადი need = n - len(s)
+  თუ need < 0 { need = 0 }
+  დააბრუნე repeat(" ", need) + s
+}
+
+ფუნქცია center_label(cx, y, s, size, color, font) {
+  მოდი ww = measure(s, size, font)
+  text(cx - ww / 2, y, s, size, color, font)
+  დააბრუნე ww
+}
+
+ფუნქცია draw_panel(x, y, width, height, radius) {
+  shadow(x, y, width, height, radius, 14, 82)
+  fill_rounded(x, y, width, height, radius, panel)
+  stroke_rounded(x, y, width, height, radius, border, 1)
+}
+
+# Paint one line of Kartuli source with token colours.  `tokens(line)` is a
+# browser-provided builtin that returns [text, kind] pairs (kind 1 keyword ... 6 operator).
+ფუნქცია paint_code(x, y, line, size, maxx) {
+  ცვლადი tx = x
+  თუ tx >= maxx { დააბრუნე }
+  თითოეული tok შიგნით tokens(line) {
+    თუ tx >= maxx { შეწყვიტე }
+    მოდი piece = tok[0]
+    მოდი tw = measure(piece, size, "mono")
+    თუ tx + tw > maxx {
+      text_clipped(tx, y, piece, size, token_color(tok[1]), "mono", maxx - tx)
+      შეწყვიტე
+    }
+    text(tx, y, piece, size, token_color(tok[1]), "mono")
+    tx = tx + tw
+  }
+}
+
+# Word-wrapped text block.  `wrap` uses CoreText measurement (gfx.rs), so the
+# Panjara page never guesses pixel widths with character counts.
+ფუნქცია draw_lines(s, x, y, maxw, maxrows, size, line_h, color, font, bgcolor) {
+  თუ maxrows <= 0 { დააბრუნე }
+  მოდი ls = wrap(s, size, font, maxw)
+  ცვლადი i = 0
+  სანამ i < len(ls) და i < maxrows {
+    text(x, y + i * line_h, ls[i], size, color, font)
+    i = i + 1
+  }
+  თუ len(ls) > maxrows {
+    fill(x - 2, y + (maxrows - 1) * line_h - 2, maxw + 4, line_h + 2, bgcolor)
+    text(x, y + (maxrows - 1) * line_h, "… +" + str(len(ls) - maxrows) + " lines", size, dim, font)
+  }
+}
+
+# ───────────────────────── background and metrics ─────────────────────────
+gradient(0, 0, w, h, bg_top, bg_bottom, ჭეშმარიტი)
+
+circle(w - 120, 30, 170, alpha(accent2, 8))
+circle_stroke(w - 80, 64, 160, alpha(accent2, 34), 2)
+circle_stroke(w - 80, 64, 120, alpha(accent, 22), 1)
+
+# ───────────────────────── layout metrics ─────────────────────────
+ცვლადი pad = clamp(w / 60, 14, 22)
+ცვლადი gap = clamp(w / 90, 10, 14)
+ცვლადი top_h = max(64, h / 11)
+ცვლადი bar_y = top_h + 4
+ცვლადი content_y = bar_y + 30 + gap
+ცვლადი command_h = 42
+ცვლადი status_h = 24
+ცვლადი cmd_y = h - command_h - status_h - pad
+ცვლადი content_bottom = cmd_y - gap
+ცვლადი ch = content_bottom - content_y
+ცვლადი sw = clamp(w * 22 / 100, 170, 250)
+ცვლადი mx = pad + sw + gap
+ცვლადი mw = w - pad - mx
+ცვლადი source_h = (ch - gap) * 64 / 100
+ცვლადი out_y = content_y + source_h + gap
+ცვლადი out_h = content_bottom - out_y
+
+# ───────────────────────── header and toolbar ─────────────────────────
+ცვლადი mark_y = top_h / 2 - 17
+fill_rounded(pad, mark_y, 36, 36, 11, accent)
+center_label(pad + 18, mark_y + 4, "ქ", 19, on_accent, "display_bold")
+text(pad + 48, mark_y - 4, "Kartuli", 26, fg, "display_bold")
+text(pad + 48, mark_y + 26, "Panjara · ვიზუალური ფრონტენდი", 11, dim, "sans")
+
+ცვლადი addr_w = clamp(measure(address, 12, "mono") + 54, 230, 380)
+ცვლადი addr_x = w - pad - addr_w
+ცვლადი addr_y = mark_y + 2
+fill_rounded(addr_x, addr_y, addr_w, 32, 16, field)
+stroke_rounded(addr_x, addr_y, addr_w, 32, 16, border, 1)
+circle(addr_x + 18, addr_y + 16, 4, accent2)
+circle_stroke(addr_x + 18, addr_y + 16, 8, alpha(accent2, 70), 1)
+text_clipped(addr_x + 32, addr_y + 8, address, 12, fg, "mono", addr_w - 44)
+
+ცვლადი bar_labels = ["გაშვება", "მაგალითი N", "გასუფთავება", "დახმარება", "რედაქტირება", "გასვლა"]
+ცვლადი bx = pad
+ცვლადი bidx = 0
+თითოეული label შიგნით bar_labels {
+  მოდი bw = measure(label, 11, "sans_bold") + 26
+  თუ bx + bw > w - pad { შეწყვიტე }
+  თუ bidx == 0 {
+    fill_rounded(bx, bar_y, bw, 30, 15, accent)
+    text(bx + 13, bar_y + 8, label, 11, on_accent, "sans_bold")
+  } სხვა {
+    fill_rounded(bx, bar_y, bw, 30, 15, panel_alt)
+    stroke_rounded(bx, bar_y, bw, 30, 15, border, 1)
+    text(bx + 13, bar_y + 8, label, 11, fg, "sans_bold")
+  }
+  bx = bx + bw + 8
+  bidx = bidx + 1
+}
+
+# ───────────────────────── sidebar ─────────────────────────
+ცვლადი ex_card_h = 46 + example_count * 36
+draw_panel(pad, content_y, sw, ex_card_h, 14)
+text(pad + 16, content_y + 12, "მაგალითები", 14, accent2, "display_bold")
+text_clipped_right(pad + sw - 16, content_y + 16, str(example_count) + " ნიმუში", 10, dim, "mono", 110)
+
+ცვლადი exi = 0
+თითოეული ex შიგნით examples {
+  მოდი iy = content_y + 46 + exi * 36
+  მოდი selected = exi == example_index - 1
+  თუ selected {
+    fill_rounded(pad + 10, iy, sw - 20, 30, 8, selbg)
+    text(pad + 22, iy + 8, str(exi + 1), 11, selfg, "mono_bold")
+    text_clipped(pad + 38, iy + 8, ex, 12, selfg, "sans_bold", sw - 54)
+  } სხვა {
+    fill_rounded(pad + 10, iy, sw - 20, 30, 8, alpha(fg, 10))
+    text(pad + 22, iy + 8, str(exi + 1), 11, accent2, "mono_bold")
+    text_clipped(pad + 38, iy + 8, ex, 12, fg, "sans", sw - 54)
+  }
+  exi = exi + 1
+}
+
+ცვლადი cmd_card_y = content_y + ex_card_h + gap
+ცვლადი cmd_card_h = 46 + 6 * 25
+თუ cmd_card_y + cmd_card_h <= content_bottom {
+  draw_panel(pad, cmd_card_y, sw, cmd_card_h, 14)
+  text(pad + 16, cmd_card_y + 12, "ბრძანებები", 14, accent2, "display_bold")
+  ცვლადი command_list = ["გაშვება", "მაგალითი N", "გასუფთავება", "დახმარება", "რედაქტირება", "გასვლა"]
+  ცვლადი ci = 0
+  თითოეული c შიგნით command_list {
+    მოდი row_y = cmd_card_y + 44 + ci * 25
+    circle(pad + 22, row_y + 8, 2, accent)
+    text(pad + 32, row_y, c, 11, fg, "sans")
+    ci = ci + 1
+  }
+}
+
+ცვლადი syn_y = cmd_card_y + cmd_card_h + gap
+ცვლადი syn_h = 46 + 5 * 23
+თუ syn_y + syn_h <= content_bottom {
+  draw_panel(pad, syn_y, sw, syn_h, 14)
+  text(pad + 16, syn_y + 12, "სინტაქსი", 14, accent2, "display_bold")
+  ცვლადი syntax_list = ["ახალი(v)", "ჩატვირთვა(p)", "შენახვა(p, v)", "გათავისუფლება(p)", "ფუნქცია f(x)"]
+  ცვლადი si = 0
+  თითოეული sx_text შიგნით syntax_list {
+    მოდი syy = syn_y + 44 + si * 23
+    text(pad + 16, syy, sx_text, 11, accent3, "mono")
+    si = si + 1
+  }
+}
+
+# ───────────────────────── source panel ─────────────────────────
+draw_panel(mx, content_y, mw, source_h, 14)
+
+ცვლადი source_view = source
+ცვლადი file_title = examples[example_index - 1]
+თუ mode == "edit" {
+  source_view = edit
+  file_title = "scratch"
+}
+მოდი src_lines = split(source_view, "\n")
+მოდი src_count = len(src_lines)
+მოდი src_digits = len(str(src_count))
+მოდი code_size = 11
+მოდი code_lh = code_size + 5
+მოდი src_top = content_y + 50
+მოდი src_head_w = measure("წყარო", 15, "display_bold")
+text(mx + 18, content_y + 12, "წყარო", 15, accent2, "display_bold")
+text(mx + 18 + src_head_w + 12, content_y + 16, "· " + file_title, 12, dim, "sans")
+text_clipped_right(mx + mw - 18, content_y + 16, str(src_count) + " ხაზი", 10, dim, "mono", 150)
+line(mx + 18, content_y + 40, mx + mw - 18, content_y + 40, alpha(border, 170), 1)
+
+მოდი gutter = 14 + measure(repeat("0", src_digits), code_size, "mono")
+მოდი src_rows = max(0, (source_h - 50 - 12) / code_lh)
+ცვლადი src_i = 0
+სანამ src_i < src_count და src_i < src_rows {
+  მოდი lyy = src_top + src_i * code_lh
+  text(mx + 18, lyy, lpad(str(src_i + 1), src_digits), code_size, dim, "mono")
+  paint_code(mx + 18 + gutter, lyy, src_lines[src_i], code_size, mx + mw - 16)
+  src_i = src_i + 1
+}
+თუ src_count > src_rows {
+  text(mx + 18, content_y + source_h - 18, "… +" + str(src_count - src_rows) + " ხაზი", 10, dim, "mono")
+}
+
+# ───────────────────────── output panel ─────────────────────────
+draw_panel(mx, out_y, mw, out_h, 14)
+ცვლადი out_title = "გამოსავალი"
+ცვლადი out_title_col = accent2
+ცვლადი out_text = output
+ცვლადი out_text_col = fg
+ცვლადი out_tag = "stdout"
+თუ errmsg != "" {
+  out_title = "შეცდომა"
+  out_title_col = err
+  out_text = errmsg
+  out_text_col = err
+  out_tag = "stderr"
+}
+text(mx + 18, out_y + 12, out_title, 14, out_title_col, "display_bold")
+text_clipped_right(mx + mw - 18, out_y + 16, out_tag, 10, dim, "mono", 80)
+line(mx + 18, out_y + 40, mx + mw - 18, out_y + 40, alpha(border, 170), 1)
+
+მოდი out_size = 11
+მოდი out_lh = 15
+მოდი out_rows = max(0, (out_h - 50 - 12) / out_lh)
+თუ out_text == "" {
+  text(mx + 18, out_y + 52, "(ცარიელი — დააჭირე გაშვება)", 11, dim, "mono")
+} სხვა {
+  draw_lines(out_text, mx + 18, out_y + 50, mw - 36, out_rows, out_size, out_lh, out_text_col, "mono", codebg)
+}
+
+# ───────────────────────── help overlay ─────────────────────────
+თუ mode == "help" {
+  fill(0, 0, w, h, alpha(rgb(2, 7, 14), 172))
+  ცვლადი hw = min(w - pad * 2, 760)
+  ცვლადი hh = min(h - pad * 2, 560)
+  ცვლადი hx = (w - hw) / 2
+  ცვლადი hy = (h - hh) / 2
+  shadow(hx, hy, hw, hh, 18, 26, 110)
+  fill_rounded(hx, hy, hw, hh, 18, panel)
+  stroke_rounded(hx, hy, hw, hh, 18, alpha(accent, 190), 1)
+  text(hx + 28, hy + 22, "დახმარება", 24, fg, "display_bold")
+  text(hx + 28 + measure("დახმარება", 24, "display_bold") + 16, hy + 32, "Panjara · ფანჯარა", 12, accent2, "sans")
+  line(hx + 28, hy + 62, hx + hw - 28, hy + 62, alpha(border, 170), 1)
+  მოდი help_lines = [
+    "გაშვება — run the current Kartuli source through backend interpreter 后端语言/解释器/kartuli eval.",
+    "მაგალითი N — load example N (1-3). Tab or the arrow keys also switch examples.",
+    "გასუფთავება — clear the output panel.    დახმარება — open or close this help.",
+    "რედაქტირება — edit the source: type a line and press Enter; finish by typing დასასრული + Enter; Esc cancels.",
+    "გასვლა — close the browser (Ctrl-Q or the window close button also work).",
+    "",
+    "Every visible pixel is painted by the Panjara page program (页面/browser.pjr) into a self-drawn RGBA frame buffer using CoreGraphics shapes and CoreText glyphs.",
+    "There is no HTML, CSS, JavaScript, WebView, embedded browser engine or character-cell UI; this is a native self-drawn window.",
+    "",
+    "Esc, Enter or Tab closes this panel."
+  ]
+  ცვლადი hy_cur = hy + 78
+  ცვლადი hidx = 0
+  სანამ hidx < len(help_lines) და hy_cur < hy + hh - 32 {
+    მოდი wrapped = wrap(help_lines[hidx], 12, "sans", hw - 56)
+    ცვლადი hj = 0
+    სანამ hj < len(wrapped) და hy_cur < hy + hh - 32 {
+      text(hx + 28, hy_cur, wrapped[hj], 12, fg, "sans")
+      hy_cur = hy_cur + 17
+      hj = hj + 1
+    }
+    hy_cur = hy_cur + 4
+    hidx = hidx + 1
+  }
+  text(hx + 28, hy + hh - 28, "Esc · Enter · Tab", 10, dim, "mono")
+}
+
+# ───────────────────────── command bar and status ─────────────────────────
+shadow(pad, cmd_y + 2, w - pad * 2, command_h, command_h / 2, 10, 60)
+fill_rounded(pad, cmd_y, w - pad * 2, command_h, command_h / 2, field)
+stroke_rounded(pad, cmd_y, w - pad * 2, command_h, command_h / 2, border, 1)
+circle(pad + 24, cmd_y + command_h / 2, 10, accent)
+center_label(pad + 24, cmd_y + 9, "›", 18, on_accent, "display_bold")
+
+ცვლადი prompt = "kartuli› "
+თუ mode == "edit" { prompt = "edit› " }
+text(pad + 42, cmd_y + 12, prompt, 12, accent2, "mono_bold")
+ცვლადი input_x = pad + 42 + measure(prompt, 12, "mono_bold")
+ცვლადი avail_cmd = w - pad - input_x - 26
+თუ avail_cmd < 0 { avail_cmd = 0 }
+ცვლადი cmd_width = measure(command, 12, "mono")
+ცვლადი caret_x = input_x + cmd_width
+თუ caret_x > input_x + avail_cmd { caret_x = input_x + avail_cmd }
+text_clipped(input_x, cmd_y + 12, command, 12, fg, "mono", avail_cmd)
+თუ mode != "help" {
+  fill(caret_x + 1, cmd_y + 10, 2, 22, accent2)
+}
+
+ცვლადი meta = lpad(str(example_index), 2) + " / " + lpad(str(example_count), 2) + "  ·  " + lpad(str(src_count), 2) + " ხაზი"
+მოდი meta_w = measure(meta, 10, "mono")
+ცვლადი stat_color = dim
+თუ errmsg != "" { stat_color = err }
+მოდი status_max = max(60, w - pad * 2 - meta_w - 16)
+text_clipped(pad, h - pad - 12, status, 10, stat_color, "mono", status_max)
+text_clipped_right(w - pad, h - pad - 12, meta, 10, dim, "mono", meta_w + 10)
